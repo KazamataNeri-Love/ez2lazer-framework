@@ -127,7 +127,7 @@ namespace osu.Framework.Graphics.Veldrid
                 colour = Factory.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1,
                     PixelFormat.R8G8B8A8UNorm, TextureUsage.RenderTarget | TextureUsage.Sampled));
                 if (depth)
-                    depthTarget = Factory.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, PixelFormat.R16UNorm, TextureUsage.DepthStencil));
+                    depthTarget = Factory.CreateTexture(TextureDescription.Texture2D(width, height, 1, 1, getDepthStencilFormat(Device), TextureUsage.DepthStencil));
                 offlineFramebuffer = Factory.CreateFramebuffer(new FramebufferDescription(depthTarget, colour));
             }
             catch
@@ -154,6 +154,20 @@ namespace osu.Framework.Graphics.Veldrid
                 return GraphicsBackend.Metal;
 
             throw new PlatformNotSupportedException(@"No offline graphics backend is available.");
+        }
+
+        private static PixelFormat getDepthStencilFormat(GraphicsDevice device)
+        {
+            if (device.BackendType == GraphicsBackend.Direct3D11)
+                return PixelFormat.D24UNormS8UInt;
+
+            if (device.GetPixelFormatSupport(PixelFormat.D32FloatS8UInt, TextureType.Texture2D, TextureUsage.DepthStencil))
+                return PixelFormat.D32FloatS8UInt;
+
+            if (device.GetPixelFormatSupport(PixelFormat.D24UNormS8UInt, TextureType.Texture2D, TextureUsage.DepthStencil))
+                return PixelFormat.D24UNormS8UInt;
+
+            return PixelFormat.R16UNorm;
         }
 
         internal void DisposeOffline()
@@ -216,7 +230,7 @@ namespace osu.Framework.Graphics.Veldrid
             var options = new GraphicsDeviceOptions
             {
                 HasMainSwapchain = true,
-                SwapchainDepthFormat = PixelFormat.R16UNorm,
+                SwapchainDepthFormat = GetSwapchainDepthFormat(graphicsSurface.Type),
                 SyncToVerticalBlank = true,
                 ResourceBindingModel = ResourceBindingModel.Improved,
             };
@@ -336,6 +350,28 @@ namespace osu.Framework.Graphics.Veldrid
             logSwapchainDisplay(swapchain.DisplayMode);
 
             MaxTextureSize = maxTextureSize;
+        }
+
+        internal static PixelFormat GetSwapchainDepthFormat(GraphicsSurfaceType surfaceType)
+        {
+            GraphicsBackend? backend = surfaceType switch
+            {
+                GraphicsSurfaceType.Vulkan => GraphicsBackend.Vulkan,
+                GraphicsSurfaceType.Metal => GraphicsBackend.Metal,
+                _ => null,
+            };
+
+            if (backend == null)
+                return PixelFormat.D24UNormS8UInt;
+
+            using var probeDevice = backend.Value switch
+            {
+                GraphicsBackend.Vulkan => GraphicsDevice.CreateVulkan(new GraphicsDeviceOptions { HasMainSwapchain = false, ResourceBindingModel = ResourceBindingModel.Improved }),
+                GraphicsBackend.Metal => GraphicsDevice.CreateMetal(new GraphicsDeviceOptions { HasMainSwapchain = false, ResourceBindingModel = ResourceBindingModel.Improved }),
+                _ => throw new InvalidOperationException(),
+            };
+
+            return getDepthStencilFormat(probeDevice);
         }
 
         private void logSwapchainDisplay(SwapchainDisplayMode requested)
