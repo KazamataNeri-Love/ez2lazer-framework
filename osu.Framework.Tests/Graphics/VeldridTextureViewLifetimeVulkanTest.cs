@@ -86,6 +86,35 @@ void main()
                 {
                     sourceView?.Dispose();
                 }
+
+                TextureView abandonedView = factory.CreateTextureView(sourceTexture);
+                ResourceSet abandonedSet = factory.CreateResourceSet(new ResourceSetDescription(layout, abandonedView, destinationTexture));
+                CommandList abandonedCommands = factory.CreateCommandList();
+                bool abandonedCommandsDisposed = false;
+
+                try
+                {
+                    abandonedCommands.Begin();
+                    abandonedCommands.SetPipeline(pipeline);
+                    abandonedCommands.SetComputeResourceSet(0, abandonedSet);
+                    abandonedCommands.Dispatch(1, 1, 1);
+                    abandonedCommands.End();
+
+                    abandonedView.Dispose();
+                    abandonedSet.Dispose();
+                    Assert.That(abandonedView.IsDisposed, Is.False);
+                    Assert.That(abandonedSet.IsDisposed, Is.False);
+
+                    abandonedCommands.Dispose();
+                    abandonedCommandsDisposed = true;
+                    Assert.That(abandonedView.IsDisposed, Is.True);
+                    Assert.That(abandonedSet.IsDisposed, Is.True);
+                }
+                finally
+                {
+                    if (!abandonedCommandsDisposed)
+                        abandonedCommands.Dispose();
+                }
             }
             finally
             {
