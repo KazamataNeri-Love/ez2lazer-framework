@@ -44,7 +44,8 @@ namespace osu.Framework.Tests.Graphics
             }
             finally
             {
-                texture?.Dispose();
+                if (texture?.NativeTexture is VeldridTexture nativeTexture)
+                    nativeTexture.Dispose();
 
                 if (renderer.IsInitialised)
                     renderer.DisposeOffline();

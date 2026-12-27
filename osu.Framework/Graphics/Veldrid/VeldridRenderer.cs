@@ -199,6 +199,7 @@ namespace osu.Framework.Graphics.Veldrid
         {
             WaitForGpu();
             WaitUntilIdle();
+            DisposeGlobalUniformBuffer();
             linearIndexBuffer?.Dispose();
             quadIndexBuffer?.Dispose();
             glyphArrayBatch?.Dispose();
