@@ -18,7 +18,7 @@ namespace osu.Framework.Tests.Graphics
 
         [Test]
         [Explicit("Requires a Windows Vulkan implementation and graphics surface.")]
-        public void TestSwapchainImagesAreAcquiredBeforeUse()
+        public void TestSwapchainImagesAreAcquiredBeforeUseAndPresented()
         {
             Assert.That(OperatingSystem.IsWindows(), Is.True);
 
@@ -52,6 +52,14 @@ namespace osu.Framework.Tests.Graphics
 
                 Assert.That(device.BackendType, Is.EqualTo(GraphicsBackend.Vulkan));
                 device.MainSwapchain.Resize(swapchain_size, swapchain_size);
+
+                for (int i = 0; i < 6; i++)
+                    device.SwapBuffers();
+
+                device.MainSwapchain.Resize(swapchain_size, swapchain_size);
+
+                for (int i = 0; i < 6; i++)
+                    device.SwapBuffers();
             }
             finally
             {
