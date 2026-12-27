@@ -421,7 +421,10 @@ namespace osu.Framework.Graphics.Veldrid
             => uniformBufferResetList.Add(buffer);
 
         public void GenerateMipmaps(VeldridTexture texture)
-            => graphicsPipeline.GenerateMipmaps(texture);
+        {
+            ensureTextureUploadPipelineBegan();
+            textureUploadPipeline.GenerateMipmaps(texture);
+        }
 
         public void GenerateMipmaps(global::Veldrid.Texture texture)
         {
