@@ -36,6 +36,8 @@ namespace osu.Framework.Tests.Graphics
                 GetModuleHandle(null),
                 IntPtr.Zero);
 
+            GraphicsDevice? device = null;
+
             try
             {
                 Assert.That(window, Is.Not.EqualTo(IntPtr.Zero), $"CreateWindowEx failed with error {Marshal.GetLastWin32Error()}.");
@@ -48,7 +50,7 @@ namespace osu.Framework.Tests.Graphics
                     null,
                     false);
 
-                using GraphicsDevice device = GraphicsDevice.CreateVulkan(options, swapchainDescription);
+                device = GraphicsDevice.CreateVulkan(options, swapchainDescription);
 
                 Assert.That(device.BackendType, Is.EqualTo(GraphicsBackend.Vulkan));
                 device.MainSwapchain.Resize(swapchain_size, swapchain_size);
@@ -63,6 +65,8 @@ namespace osu.Framework.Tests.Graphics
             }
             finally
             {
+                device?.Dispose();
+
                 if (window != IntPtr.Zero)
                     DestroyWindow(window);
             }
@@ -88,6 +92,8 @@ namespace osu.Framework.Tests.Graphics
                 GetModuleHandle(null),
                 IntPtr.Zero);
 
+            GraphicsDevice? device = null;
+
             try
             {
                 Assert.That(window, Is.Not.EqualTo(IntPtr.Zero), $"CreateWindowEx failed with error {Marshal.GetLastWin32Error()}.");
@@ -100,7 +106,7 @@ namespace osu.Framework.Tests.Graphics
                     null,
                     false);
 
-                using GraphicsDevice device = GraphicsDevice.CreateVulkan(options, swapchainDescription);
+                device = GraphicsDevice.CreateVulkan(options, swapchainDescription);
                 Texture colorTarget = device.MainSwapchain.Framebuffer.ColorTargets[0].Target;
                 using Texture readback = device.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
                     colorTarget.Width,
@@ -134,6 +140,8 @@ namespace osu.Framework.Tests.Graphics
             }
             finally
             {
+                device?.Dispose();
+
                 if (window != IntPtr.Zero)
                     DestroyWindow(window);
             }
