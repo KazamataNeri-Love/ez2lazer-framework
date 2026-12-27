@@ -68,6 +68,94 @@ namespace osu.Framework.Tests.Graphics
             }
         }
 
+        [Test]
+        [Explicit("Requires a Windows Vulkan implementation and graphics surface.")]
+        public void TestPresentedSwapchainImageCanBeReadBack()
+        {
+            Assert.That(OperatingSystem.IsWindows(), Is.True);
+
+            IntPtr window = CreateWindowEx(
+                0,
+                "STATIC",
+                string.Empty,
+                ws_visible | ws_popup,
+                -32000,
+                -32000,
+                swapchain_size,
+                swapchain_size,
+                IntPtr.Zero,
+                IntPtr.Zero,
+                GetModuleHandle(null),
+                IntPtr.Zero);
+
+            try
+            {
+                Assert.That(window, Is.Not.EqualTo(IntPtr.Zero), $"CreateWindowEx failed with error {Marshal.GetLastWin32Error()}.");
+
+                var options = new GraphicsDeviceOptions(debug: true, swapchainDepthFormat: null, syncToVerticalBlank: false);
+                var swapchainDescription = new SwapchainDescription(
+                    SwapchainSource.CreateWin32(window, GetModuleHandle(null)),
+                    swapchain_size,
+                    swapchain_size,
+                    null,
+                    false);
+
+                using GraphicsDevice device = GraphicsDevice.CreateVulkan(options, swapchainDescription);
+                Texture colorTarget = device.MainSwapchain.Framebuffer.ColorTargets[0].Target;
+                using Texture readback = device.ResourceFactory.CreateTexture(TextureDescription.Texture2D(
+                    colorTarget.Width,
+                    colorTarget.Height,
+                    1,
+                    1,
+                    colorTarget.Format,
+                    TextureUsage.Staging));
+                using CommandList commands = device.ResourceFactory.CreateCommandList();
+
+                for (int i = 0; i < 6; i++)
+                {
+                    commands.Begin();
+                    commands.SetFramebuffer(device.MainSwapchain.Framebuffer);
+                    commands.ClearColorTarget(0, new RgbaFloat(1, 0, 0, 1));
+                    commands.End();
+                    device.SubmitCommands(commands);
+                    device.WaitForIdle();
+                    device.SwapBuffers();
+                }
+
+                commands.Begin();
+                commands.CopyTexture(device.MainSwapchain.Framebuffer.ColorTargets[0].Target, readback);
+                commands.End();
+                device.SubmitCommands(commands);
+                device.WaitForIdle();
+
+                MappedResourceView<BgraByte> pixels = device.Map<BgraByte>(readback, MapMode.Read);
+                Assert.That(pixels[0, 0], Is.EqualTo(new BgraByte(0, 0, 255, 255)));
+                device.Unmap(readback);
+            }
+            finally
+            {
+                if (window != IntPtr.Zero)
+                    DestroyWindow(window);
+            }
+        }
+
+        private readonly struct BgraByte : IEquatable<BgraByte>
+        {
+            public readonly byte B;
+            public readonly byte G;
+            public readonly byte R;
+            public readonly byte A;
+
+            public BgraByte(byte b, byte g, byte r, byte a)
+                => (B, G, R, A) = (b, g, r, a);
+
+            public bool Equals(BgraByte other) => B == other.B && G == other.G && R == other.R && A == other.A;
+
+            public override bool Equals(object? obj) => obj is BgraByte other && Equals(other);
+
+            public override int GetHashCode() => HashCode.Combine(B, G, R, A);
+        }
+
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr CreateWindowEx(
             uint extendedStyle,
