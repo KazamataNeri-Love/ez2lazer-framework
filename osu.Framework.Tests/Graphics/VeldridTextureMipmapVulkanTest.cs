@@ -33,7 +33,7 @@ namespace osu.Framework.Tests.Graphics
 
             try
             {
-                renderer.InitialiseOffline(texture_size, texture_size, depth: false, backend: GraphicsBackend.Vulkan, debug: true);
+                renderer.InitialiseOffline(texture_size, texture_size, depth: false, backend: GraphicsBackend.Vulkan, debug: false);
 
                 Assert.That(renderer.Device.BackendType, Is.EqualTo(GraphicsBackend.Vulkan));
 
