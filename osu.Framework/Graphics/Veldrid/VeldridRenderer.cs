@@ -187,6 +187,12 @@ namespace osu.Framework.Graphics.Veldrid
             CompleteInitialisation();
         }
 
+        internal void InitialiseOffline(uint width, uint height, bool depth, GraphicsBackend backend, bool debug = false)
+        {
+            initialiseDevice(new VeldridDevice(width, height, depth, backend, debug));
+            CompleteInitialisation();
+        }
+
         internal void WaitForGpu() => veldridDevice.WaitForGpu();
 
         internal void DisposeOffline()

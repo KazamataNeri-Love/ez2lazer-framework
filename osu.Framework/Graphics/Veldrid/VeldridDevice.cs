@@ -98,17 +98,26 @@ namespace osu.Framework.Graphics.Veldrid
         internal Framebuffer DefaultFramebuffer => offlineFramebuffer ?? Device.SwapchainFramebuffer;
 
         internal VeldridDevice(uint width, uint height, bool depth = false)
+            : this(width, height, depth, getOfflineBackendForCurrentPlatform())
+        {
+        }
+
+        internal VeldridDevice(uint width, uint height, bool depth, GraphicsBackend backend, bool debug = false)
         {
             var options = new GraphicsDeviceOptions
             {
+                Debug = debug,
                 HasMainSwapchain = false,
                 ResourceBindingModel = ResourceBindingModel.Improved,
             };
 
-            Device = OperatingSystem.IsLinux() ? GraphicsDevice.CreateVulkan(options)
-                : OperatingSystem.IsWindows() ? GraphicsDevice.CreateD3D11(options)
-                : OperatingSystem.IsMacOS() ? GraphicsDevice.CreateMetal(options)
-                : throw new PlatformNotSupportedException(@"No offline graphics backend is available.");
+            Device = backend switch
+            {
+                GraphicsBackend.Vulkan => GraphicsDevice.CreateVulkan(options),
+                GraphicsBackend.Direct3D11 when OperatingSystem.IsWindows() => GraphicsDevice.CreateD3D11(options),
+                GraphicsBackend.Metal when OperatingSystem.IsMacOS() => GraphicsDevice.CreateMetal(options),
+                _ => throw new PlatformNotSupportedException($@"The offline graphics backend {backend} is not available on this platform.")
+            };
 
             Texture? colour = null;
             Texture? depthTarget = null;
@@ -131,6 +140,20 @@ namespace osu.Framework.Graphics.Veldrid
 
             MaxTextureSize = 16384;
             currentWindowSize = new Vector2I((int)width, (int)height);
+        }
+
+        private static GraphicsBackend getOfflineBackendForCurrentPlatform()
+        {
+            if (OperatingSystem.IsLinux())
+                return GraphicsBackend.Vulkan;
+
+            if (OperatingSystem.IsWindows())
+                return GraphicsBackend.Direct3D11;
+
+            if (OperatingSystem.IsMacOS())
+                return GraphicsBackend.Metal;
+
+            throw new PlatformNotSupportedException(@"No offline graphics backend is available.");
         }
 
         internal void DisposeOffline()
