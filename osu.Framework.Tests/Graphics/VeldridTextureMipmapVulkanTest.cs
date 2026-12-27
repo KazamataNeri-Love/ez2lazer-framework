@@ -5,11 +5,17 @@ using System;
 using System.Runtime.InteropServices;
 using NUnit.Framework;
 using osu.Framework.Development;
+using osu.Framework.Graphics.Colour;
 using osu.Framework.Graphics.Imaging;
+using osu.Framework.Graphics.Primitives;
+using osu.Framework.Graphics.Rendering;
+using osu.Framework.Graphics.Shaders;
 using osu.Framework.Graphics.Textures;
 using osu.Framework.Graphics.Veldrid;
 using osu.Framework.Graphics.Veldrid.Textures;
+using osu.Framework.IO.Stores;
 using osuTK;
+using osuTK.Graphics;
 using Veldrid;
 using FrameworkTexture = osu.Framework.Graphics.Textures.Texture;
 
@@ -39,8 +45,11 @@ namespace osu.Framework.Tests.Graphics
 
                 texture = renderer.CreateTexture(texture_size, texture_size, manualMipmaps: false, filteringMode: TextureFilteringMode.Linear, wrapModeS: WrapMode.None, wrapModeT: WrapMode.None, initialisationColour: null);
 
-                uploadAndVerify(renderer, texture, new Rgba32(32, 96, 160));
-                uploadAndVerify(renderer, texture, new Rgba32(192, 64, 24));
+                using var shaders = new ShaderManager(renderer, new NamespacedResourceStore<byte[]>(new DllResourceStore(typeof(Game).Assembly), "Resources/Shaders"));
+                IShader shader = shaders.Load(VertexShaderDescriptor.TEXTURE_2, FragmentShaderDescriptor.TEXTURE);
+
+                uploadAndVerify(renderer, texture, shader, new Rgba32(32, 96, 160));
+                uploadAndVerify(renderer, texture, shader, new Rgba32(192, 64, 24));
             }
             finally
             {
@@ -48,19 +57,40 @@ namespace osu.Framework.Tests.Graphics
                     nativeTexture.Dispose();
 
                 if (renderer.IsInitialised)
+                {
+                    ((IRenderer)renderer).DefaultQuadBatch.Dispose();
+
+                    if (renderer.WhitePixel.NativeTexture is VeldridTexture whitePixel)
+                        whitePixel.Dispose();
+
                     renderer.DisposeOffline();
+                }
 
                 ThreadSafety.IsDrawThread = wasDrawThread;
             }
         }
 
-        private static void uploadAndVerify(VeldridRenderer renderer, FrameworkTexture texture, Rgba32 colour)
+        private static void uploadAndVerify(VeldridRenderer renderer, FrameworkTexture texture, IShader shader, Rgba32 colour)
         {
-            texture.SetData(new TextureUpload(new RgbaImage(texture_size, texture_size, colour)));
-
             renderer.BeginFrame(new Vector2(texture_size));
-            Assert.That(renderer.BindTexture(texture, 0, WrapMode.None, WrapMode.None), Is.True);
-            renderer.FinishFrame();
+
+            try
+            {
+                renderer.Clear(new ClearInfo(Color4.Black));
+                shader.Bind();
+                renderer.DrawQuad(renderer.WhitePixel, new Quad(0, 0, texture_size, texture_size), ColourInfo.SingleColour(Color4.White));
+                shader.Unbind();
+
+                renderer.ResetTextureUploadBudget();
+                texture.SetData(new TextureUpload(new RgbaImage(texture_size, texture_size, colour)));
+                Assert.That(renderer.BindTexture(texture, 0, WrapMode.None, WrapMode.None), Is.True);
+                Assert.That(((VeldridTexture)texture.NativeTexture).GetResourceList(), Is.Not.Empty);
+            }
+            finally
+            {
+                renderer.FinishFrame();
+            }
+
             renderer.WaitForGpu();
 
             var source = ((VeldridTexture)texture.NativeTexture).GetResourceList()[0].Texture;
