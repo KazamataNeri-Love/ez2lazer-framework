@@ -45,7 +45,7 @@ namespace osu.Framework.Tests.Graphics
                     new ResourceLayoutElementDescription("Source", ResourceKind.TextureReadWrite, ShaderStages.Compute),
                     new ResourceLayoutElementDescription("Destination", ResourceKind.TextureReadWrite, ShaderStages.Compute)));
 
-                const string computeShaderSource = @"#version 450
+                const string compute_shader_source = @"#version 450
 layout(local_size_x = 1) in;
 layout(set = 0, binding = 0, rgba8) readonly uniform image2D sourceImage;
 layout(set = 0, binding = 1, rgba8) writeonly uniform image2D destinationImage;
@@ -54,7 +54,7 @@ void main()
     imageStore(destinationImage, ivec2(0), imageLoad(sourceImage, ivec2(0)));
 }";
 
-                byte[] computeShaderBytes = SpirvCompilation.CompileGlslToSpirv(computeShaderSource, null, ShaderStages.Compute, new GlslCompileOptions(true)).SpirvBytes;
+                byte[] computeShaderBytes = SpirvCompilation.CompileGlslToSpirv(compute_shader_source, null, ShaderStages.Compute, new GlslCompileOptions(true)).SpirvBytes;
                 using Shader shader = factory.CreateShader(new ShaderDescription(ShaderStages.Compute, computeShaderBytes, "main"));
                 using Pipeline pipeline = factory.CreateComputePipeline(new ComputePipelineDescription(shader, new[] { layout }, 1, 1, 1));
                 using Texture sourceTexture = factory.CreateTexture(TextureDescription.Texture2D(1, 1, 1, 1, PixelFormat.R8G8B8A8UNorm, TextureUsage.Storage));
