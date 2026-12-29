@@ -468,11 +468,15 @@ namespace osu.Framework.Platform.SDL3
                     foreach (var button in controller.PressedButtons)
                     {
                         JoystickDeviceButtonChanged?.Invoke(new JoystickDeviceButton((uint)instanceID, controller.Guid, controller.DeviceKey, controller.Name, button, false));
-                        enqueueJoystickButtonInput(button, false);
+
+                        if (!isButtonHeldByAnyOtherController(button))
+                            enqueueJoystickButtonInput(button, false);
                     }
 
                     controller.PressedButtons.Clear();
                 }
+
+                JoystickDeviceDisconnected?.Invoke(controller.DeviceKey);
 
                 if (controller.GamepadHandle != null)
                     SDL_CloseGamepad(controller.GamepadHandle);
@@ -480,6 +484,17 @@ namespace osu.Framework.Platform.SDL3
                 if (controller.JoystickHandle != null)
                     SDL_CloseJoystick(controller.JoystickHandle);
             }
+        }
+
+        private bool isButtonHeldByAnyOtherController(JoystickButton button)
+        {
+            foreach (var other in controllers.Values)
+            {
+                if (other.PressedButtons.Contains(button))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -828,6 +843,11 @@ namespace osu.Framework.Platform.SDL3
         /// Invoked when a joystick button changes, including device identity (not merged across devices).
         /// </summary>
         public event Action<JoystickDeviceButton>? JoystickDeviceButtonChanged;
+
+        /// <summary>
+        /// Invoked when an opened joystick disconnects, providing its stable device key.
+        /// </summary>
+        public event Action<string>? JoystickDeviceDisconnected;
 
         /// <summary>
         /// Invoked when the user presses a button on a joystick.

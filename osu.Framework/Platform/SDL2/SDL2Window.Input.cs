@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Threading;
 using osu.Framework.Bindables;
 using osu.Framework.Configuration;
@@ -393,15 +394,41 @@ namespace osu.Framework.Platform.SDL2
                 guid = $"id:{instanceID}";
 
             string? serial = joystick != IntPtr.Zero ? SDL_JoystickGetSerial(joystick) : null;
-            string deviceKey = JoystickDeviceIdentity.BuildDeviceKey(guid, serial, null, (uint)instanceID);
+            string? path = getJoystickPath(joystick);
+            string deviceKey = JoystickDeviceIdentity.BuildDeviceKey(guid, serial, path, (uint)instanceID);
             string name = joystick != IntPtr.Zero ? SDL_JoystickName(joystick) ?? string.Empty : string.Empty;
 
             controllers[instanceID] = new SDL2ControllerBindings(joystick, controller, guid, deviceKey, name);
         }
 
+        private static readonly Lazy<IntPtr> sdl_joystick_path_symbol = new Lazy<IntPtr>(() =>
+        {
+            if (NativeLibrary.TryLoad("SDL2", typeof(global::SDL2.SDL).Assembly, null, out IntPtr lib)
+                && NativeLibrary.TryGetExport(lib, "SDL_JoystickPath", out IntPtr symbol))
+            {
+                return symbol;
+            }
+
+            return IntPtr.Zero;
+        });
+
+        private static unsafe string? getJoystickPath(IntPtr joystick)
+        {
+            if (joystick == IntPtr.Zero)
+                return null;
+
+            IntPtr symbol = sdl_joystick_path_symbol.Value;
+            if (symbol == IntPtr.Zero)
+                return null;
+
+            var fn = (delegate* unmanaged[Cdecl]<IntPtr, IntPtr>)(void*)symbol;
+            IntPtr ptr = fn(joystick);
+            return ptr == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(ptr);
+        }
+
         private void removeJoystick(int which)
         {
-            int instanceID = controllers.ContainsKey(which) ? which : SDL_JoystickGetDeviceInstanceID(which);
+            int instanceID = which;
 
             if (controllers.Remove(instanceID, out var controller))
             {
@@ -410,11 +437,15 @@ namespace osu.Framework.Platform.SDL2
                     foreach (var button in controller.PressedButtons)
                     {
                         JoystickDeviceButtonChanged?.Invoke(new JoystickDeviceButton((uint)instanceID, controller.Guid, controller.DeviceKey, controller.Name, button, false));
-                        enqueueJoystickButtonInput(button, false);
+
+                        if (!isButtonHeldByAnyOtherController(button))
+                            enqueueJoystickButtonInput(button, false);
                     }
 
                     controller.PressedButtons.Clear();
                 }
+
+                JoystickDeviceDisconnected?.Invoke(controller.DeviceKey);
 
                 if (controller.ControllerHandle != IntPtr.Zero)
                     SDL_GameControllerClose(controller.ControllerHandle);
@@ -422,6 +453,17 @@ namespace osu.Framework.Platform.SDL2
                 if (controller.JoystickHandle != IntPtr.Zero)
                     SDL_JoystickClose(controller.JoystickHandle);
             }
+        }
+
+        private bool isButtonHeldByAnyOtherController(JoystickButton button)
+        {
+            foreach (var other in controllers.Values)
+            {
+                if (other.PressedButtons.Contains(button))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -746,6 +788,11 @@ namespace osu.Framework.Platform.SDL2
         /// Invoked when a joystick button changes, including device identity (not merged across devices).
         /// </summary>
         public event Action<JoystickDeviceButton>? JoystickDeviceButtonChanged;
+
+        /// <summary>
+        /// Invoked when an opened joystick disconnects, providing its stable device key.
+        /// </summary>
+        public event Action<string>? JoystickDeviceDisconnected;
 
         /// <summary>
         /// Invoked when the user presses a button on a joystick.

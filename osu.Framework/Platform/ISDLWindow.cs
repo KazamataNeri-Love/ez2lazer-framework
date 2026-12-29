@@ -26,6 +26,11 @@ namespace osu.Framework.Platform
         /// </summary>
         event Action<JoystickDeviceButton> JoystickDeviceButtonChanged;
 
+        /// <summary>
+        /// 当已打开的手柄/手台断开连接时触发，传入该设备的稳定 <c>DeviceKey</c>。
+        /// </summary>
+        event Action<string> JoystickDeviceDisconnected;
+
         event Action<Touch> TouchDown;
         event Action<Touch> TouchUp;
         event Action<Vector2> MouseMove;

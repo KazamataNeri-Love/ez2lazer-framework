@@ -33,6 +33,11 @@ namespace osu.Framework.Input.Handlers.Joystick
         /// </summary>
         public event Action<JoystickDeviceButton>? DeviceButtonChanged;
 
+        /// <summary>
+        /// 手柄/手台断开连接时触发，传入该设备的稳定 <c>DeviceKey</c>。
+        /// </summary>
+        public event Action<string>? DeviceDisconnected;
+
         public override string Description => "Joystick / Gamepad";
 
         public override bool IsActive => true;
@@ -54,6 +59,7 @@ namespace osu.Framework.Input.Handlers.Joystick
                     window.JoystickAxisChanged += enqueueJoystickAxisChanged;
                     window.JoystickDeviceAxisChanged += enqueueJoystickDeviceAxisChanged;
                     window.JoystickDeviceButtonChanged += enqueueJoystickDeviceButtonChanged;
+                    window.JoystickDeviceDisconnected += enqueueJoystickDeviceDisconnected;
                 }
                 else
                 {
@@ -62,6 +68,7 @@ namespace osu.Framework.Input.Handlers.Joystick
                     window.JoystickAxisChanged -= enqueueJoystickAxisChanged;
                     window.JoystickDeviceAxisChanged -= enqueueJoystickDeviceAxisChanged;
                     window.JoystickDeviceButtonChanged -= enqueueJoystickDeviceButtonChanged;
+                    window.JoystickDeviceDisconnected -= enqueueJoystickDeviceDisconnected;
                 }
             }, true);
 
@@ -138,6 +145,8 @@ namespace osu.Framework.Input.Handlers.Joystick
 
             DeviceButtonChanged?.Invoke(button);
         }
+
+        private void enqueueJoystickDeviceDisconnected(string deviceKey) => DeviceDisconnected?.Invoke(deviceKey);
 
         internal static float RescaleByDeadzone(float axisValue, float deadzoneThreshold)
         {
