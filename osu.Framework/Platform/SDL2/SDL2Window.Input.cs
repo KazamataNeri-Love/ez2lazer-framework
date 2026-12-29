@@ -393,7 +393,8 @@ namespace osu.Framework.Platform.SDL2
                 guid = $"id:{instanceID}";
 
             string? serial = joystick != IntPtr.Zero ? SDL_JoystickGetSerial(joystick) : null;
-            string deviceKey = JoystickDeviceIdentity.BuildDeviceKey(guid, serial, null, (uint)instanceID);
+            string? path = joystick != IntPtr.Zero ? SDL_JoystickPath(joystick) : null;
+            string deviceKey = JoystickDeviceIdentity.BuildDeviceKey(guid, serial, path, (uint)instanceID);
             string name = joystick != IntPtr.Zero ? SDL_JoystickName(joystick) ?? string.Empty : string.Empty;
 
             controllers[instanceID] = new SDL2ControllerBindings(joystick, controller, guid, deviceKey, name);
@@ -401,7 +402,7 @@ namespace osu.Framework.Platform.SDL2
 
         private void removeJoystick(int which)
         {
-            int instanceID = controllers.ContainsKey(which) ? which : SDL_JoystickGetDeviceInstanceID(which);
+            int instanceID = which;
 
             if (controllers.Remove(instanceID, out var controller))
             {
